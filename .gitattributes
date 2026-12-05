@@ -1,0 +1,4 @@
+# The frozen corpus hashes its exact bytes; preserve the approved CRLF files
+# across platforms instead of applying Git text normalization.
+data/tickets.jsonl -text
+data/splits.json -text
