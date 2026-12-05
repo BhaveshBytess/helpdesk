@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible problem in the local release candidate.
+title: "[bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include credentials, customer text, database files, private evaluation inputs, or provider output containing sensitive data.
+  - type: input
+    id: revision
+    attributes:
+      label: Revision
+      description: Commit, tag, or local revision where the problem occurs.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Give the smallest safe reproduction, including relevant configuration names (not secret values).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true

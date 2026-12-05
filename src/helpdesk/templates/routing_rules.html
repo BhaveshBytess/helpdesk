@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Routing rules · Helpdesk{% endblock %}
+
+{% block content %}
+<h1>Routing rules</h1>
+<p>
+  Rules run from lowest numeric priority to highest; ties use rule ID.
+  The first eligible match wins. An empty JSON object (<code>{}</code>) is a
+  catch-all.
+</p>
+<aside>
+  <strong>Security precedence:</strong> confirmed and suspected security
+  incidents are handled by the security policy before ordinary administrator
+  rules. These rules cannot bypass that escalation. Classification failure or
+  abstention also goes to triage before ordinary matching.
+</aside>
+
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<h2>{% if edit_rule %}Edit rule{% else %}Create rule{% endif %}</h2>
+<form method="post"
+  action="{% if edit_rule %}/admin/routing-rules/{{ edit_rule.id }}{% else %}/admin/routing-rules{% endif %}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+  <label class="form-field">Name
+    <input name="name" required maxlength="160"
+      value="{{ form.name if form else (edit_rule.name if edit_rule else '') }}">
+  </label>
+  <label class="form-field">Numeric priority
+    <input name="priority" type="number" min="0" max="2147483647" required
+      value="{{ form.priority if form else (edit_rule.priority if edit_rule else '') }}">
+  </label>
+  <label class="form-field">Active destination queue
+    <select name="queue_id" required>
+      {% for queue in queues %}
+        <option value="{{ queue.id }}"
+          {% if (form.queue_id if form else (edit_rule.queue_id if edit_rule else ''))|string == queue.id|string %}selected{% endif %}>
+          {{ queue.name }} ({{ queue.slug }})
+        </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="form-field">Conditions (JSON; exact enum values)
+    <textarea name="conditions" required>{{ form.conditions if form else (edit_rule.conditions|tojson if edit_rule else '{}') }}</textarea>
+  </label>
+  <label class="form-field">
+    <input type="checkbox" name="enabled"
+      {% if not form and (not edit_rule or edit_rule.enabled) or form and form.enabled %}checked{% endif %}>
+    Enabled
+  </label>
+  <button type="submit">Save rule</button>
+</form>
+
+<h2>Configured rules</h2>
+{% if rules %}
+<div class="table-wrap routing-rules-table">
+<table>
+  <thead><tr><th>Priority</th><th>Name</th><th>Conditions</th><th>Destination</th><th>State</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for rule in rules %}
+    <tr>
+      <td>{{ rule.priority }}</td>
+      <td>{{ rule.name }}</td>
+      <td><code>{{ rule.conditions|tojson }}</code></td>
+      <td>{{ rule.queue.name }}</td>
+      <td>{{ "enabled" if rule.enabled else "disabled" }}</td>
+      <td>
+         <a href="/admin/routing-rules/{{ rule.id }}/edit" aria-label="Edit routing rule: {{ rule.name }}">Edit</a>
+        <form method="post" action="/admin/routing-rules/{{ rule.id }}/enabled">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <input type="hidden" name="enabled" value="{{ '0' if rule.enabled else '1' }}">
+           <button type="submit" aria-label="{{ 'Disable' if rule.enabled else 'Enable' }} routing rule: {{ rule.name }}">{{ "Disable" if rule.enabled else "Enable" }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p>No routing rules are configured.</p>{% endif %}
+{% endblock %}

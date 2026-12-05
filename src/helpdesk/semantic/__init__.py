@@ -1,0 +1,53 @@
+"""Standalone semantic classification and read-only shadow utilities."""
+
+from .classifier import (
+    CATEGORIES,
+    CONTAINMENT_STATES,
+    IMPACT_LEVELS,
+    INCIDENT_STATES,
+    LANGUAGE_FORMS,
+    LANGUAGES,
+    SEMANTIC_CLASSIFICATION_INSTRUCTIONS,
+    SEMANTIC_OUTPUT_SCHEMA,
+    URGENCIES,
+    SemanticClassification,
+    SemanticClassificationRequest,
+    SemanticClassificationResult,
+    SemanticClassifier,
+    SemanticFailure,
+    SemanticProviderConfig,
+    SemanticProviderConfigurationError,
+    SemanticValidationError,
+    validate_evidence_spans,
+    validate_semantic_payload,
+)
+from .shadow import (
+    SemanticShadowResult,
+    proposed_policy_outcome,
+    run_semantic_shadow,
+)
+
+__all__ = [
+    "CATEGORIES",
+    "CONTAINMENT_STATES",
+    "INCIDENT_STATES",
+    "IMPACT_LEVELS",
+    "LANGUAGES",
+    "LANGUAGE_FORMS",
+    "URGENCIES",
+    "SEMANTIC_CLASSIFICATION_INSTRUCTIONS",
+    "SEMANTIC_OUTPUT_SCHEMA",
+    "SemanticClassification",
+    "SemanticClassificationRequest",
+    "SemanticClassificationResult",
+    "SemanticClassifier",
+    "SemanticFailure",
+    "SemanticProviderConfig",
+    "SemanticProviderConfigurationError",
+    "SemanticShadowResult",
+    "SemanticValidationError",
+    "proposed_policy_outcome",
+    "run_semantic_shadow",
+    "validate_evidence_spans",
+    "validate_semantic_payload",
+]

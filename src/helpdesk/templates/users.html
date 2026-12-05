@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}User accounts · Helpdesk{% endblock %}
+
+{% block content %}
+<section class="workspace-heading">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1>User accounts</h1>
+    <p class="muted">Manage agent access without exposing passwords or session tokens.</p>
+  </div>
+</section>
+{% if error %}<p class="callout callout-error" role="alert">{{ error }}</p>{% endif %}
+
+<section class="panel section-panel" aria-labelledby="create-user-heading">
+  <h2 id="create-user-heading">Create account</h2>
+  <form method="post" action="/admin/users">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="user-email">Email</label>
+    <input id="user-email" name="email" type="email" required maxlength="320" autocomplete="off">
+    <label for="user-name">Display name</label>
+    <input id="user-name" name="display_name" required maxlength="200" autocomplete="off">
+    <label for="user-password">Temporary password</label>
+    <input id="user-password" name="password" type="password" required minlength="12" autocomplete="new-password">
+    <label for="user-role">Role</label>
+    <select id="user-role" name="role">
+      <option value="agent">Agent</option>
+      <option value="admin">Administrator</option>
+    </select>
+    <button type="submit">Create account</button>
+  </form>
+</section>
+
+<section class="panel section-panel" aria-labelledby="accounts-heading">
+  <h2 id="accounts-heading">Existing accounts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>State</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for user in accounts %}
+        <tr>
+          <td>{{ user.email }}</td>
+          <td>{{ user.display_name }}</td>
+          <td>{{ user.role }}</td>
+          <td>{{ "active" if user.is_active else "inactive" }}</td>
+          <td>
+            <form method="post" action="/admin/users/{{ user.id }}/active">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="active" value="{{ '0' if user.is_active else '1' }}">
+              <button type="submit">{{ "Deactivate" if user.is_active else "Activate" }}</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

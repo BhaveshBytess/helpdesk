@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+
+{% block title %}{{ ticket.ticket_number }} · Helpdesk{% endblock %}
+
+{% block content %}
+<p class="back-link"><a href="{{ back_url }}">← Back to inbox</a></p>
+<section class="workspace-heading ticket-heading">
+  <div>
+    <p class="eyebrow">Ticket detail</p>
+    <h1>{{ ticket.ticket_number }}</h1>
+    <p class="ticket-subject">{{ ticket.subject }}</p>
+  </div>
+  <span class="status-badge status-{{ ticket.status.value }}" aria-label="Ticket status: {{ ticket.status|title }}">{{ ticket.status|title }}</span>
+</section>
+
+<div class="detail-grid">
+  <section class="panel" aria-labelledby="customer-heading">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">Requester</p>
+        <h2 id="customer-heading">Customer</h2>
+      </div>
+    </div>
+    <dl>
+      <dt>Name</dt><dd>{{ ticket.customer_name }}</dd>
+      <dt>Email</dt><dd><a href="mailto:{{ ticket.customer_email }}">{{ ticket.customer_email }}</a></dd>
+      <dt>Queue</dt><dd>{{ ticket.queue.name }}</dd>
+      <dt>Routing review</dt>
+      <dd>
+        {% if routing_review.confirmed %}
+          <span class="review-chip review-complete">Confirmed by human</span>
+        {% else %}
+          <span class="review-chip review-pending">Provisional</span>
+        {% endif %}
+      </dd>
+      <dt>Status</dt><dd><span class="status-chip status-{{ ticket.status.value }}">{{ ticket.status|title }}</span></dd>
+    </dl>
+  </section>
+  <section class="panel ops-panel" aria-labelledby="operations-heading">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">Response health</p>
+        <h2 id="operations-heading">Operations</h2>
+      </div>
+      <span class="priority-chip priority-{{ ticket.operational_priority }}">{{ ticket.operational_priority|title }} priority</span>
+    </div>
+    <dl>
+      <dt>Operational priority</dt>
+      <dd>
+        <span class="priority-chip priority-{{ ticket.operational_priority }}">{{ ticket.operational_priority|title }}</span>
+        {% if ticket.operational_priority_provisional %}<span class="provisional-label">Provisional</span>{% endif %}
+      </dd>
+      <dt>Severity review</dt>
+      <dd>
+        {% if ticket.severity_review_status == "pending" %}
+          <span class="review-chip review-pending">Pending review</span>
+        {% elif ticket.security_review_required %}
+          <span class="review-chip review-security">Security review</span>
+        {% else %}
+          <span class="review-chip review-complete">{{ ticket.severity_review_status|replace("_", " ")|title }}</span>
+        {% endif %}
+      </dd>
+      <dt>Created</dt><dd><time datetime="{{ ticket.created_at|iso_datetime }}" title="Exact time: {{ ticket.created_at|iso_datetime }}">{{ ticket.created_at|display_datetime }}</time></dd>
+      <dt>Updated</dt><dd><time datetime="{{ ticket.updated_at|iso_datetime }}" title="Exact time: {{ ticket.updated_at|iso_datetime }}">{{ ticket.updated_at|display_datetime }}</time></dd>
+      <dt>First-response SLA</dt>
+      <dd>
+        <span class="sla-chip {% if sla.response_overdue %}sla-overdue{% else %}sla-on-track{% endif %}">{{ sla.status_label }}</span>
+        <span class="deadline">Deadline: <time datetime="{{ sla.response_deadline|iso_datetime }}" title="Exact time: {{ sla.response_deadline|iso_datetime }}">{{ sla.response_deadline|display_datetime }}</time></span>
+        {% if sla.first_reply_at %}<span class="deadline">First reply: <time datetime="{{ sla.first_reply_at|iso_datetime }}" title="Exact time: {{ sla.first_reply_at|iso_datetime }}">{{ sla.first_reply_at|display_datetime }}</time></span>{% endif %}
+        {% if sla.response_overdue %}<strong class="overdue-label">Breached</strong>{% endif %}
+      </dd>
+      {% if sla.pending_severity_review %}
+        <dt>Review deadline</dt>
+        <dd>
+          <span class="deadline"><time datetime="{{ sla.review_deadline|iso_datetime }}" title="Exact time: {{ sla.review_deadline|iso_datetime }}">{{ sla.review_deadline|display_datetime }}</time></span>
+          {% if sla.review_overdue %}<strong class="overdue-label">Overdue</strong>{% endif %}
+        </dd>
+      {% endif %}
+    </dl>
+  </section>
+</div>
+
+<section class="panel section-panel" aria-labelledby="classification-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Current effective values</p>
+      <h2 id="classification-heading">Classification</h2>
+    </div>
+  </div>
+  <dl class="classification-grid">
+    <dt>Language</dt><dd>{{ ticket.language or "Unclassified" }}</dd>
+    <dt>Language form</dt><dd>{{ ticket.language_form or "—" }}</dd>
+    <dt>Category</dt><dd>{{ ticket.category or "Unclassified" }}</dd>
+    <dt>Urgency</dt><dd>{% if ticket.urgency %}<span class="priority-chip priority-{{ ticket.urgency }}">{{ ticket.urgency|title }}</span>{% else %}—{% endif %}</dd>
+    <dt>Observed script</dt><dd>{{ ticket.script or "—" }}</dd>
+  </dl>
+</section>
+
+{% if prediction %}
+<section class="panel section-panel" aria-labelledby="prediction-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Immutable intake evidence</p>
+      <h2 id="prediction-heading">Original prediction</h2>
+    </div>
+    <span class="metadata-badge model-badge" title="Exact model version: {{ prediction.model_version }}">{{ prediction.model_version }}</span>
+  </div>
+  <dl class="classification-grid">
+    <dt>Predicted language</dt><dd>{{ prediction.language }}</dd>
+    <dt>Language score</dt><dd><span class="score-value" title="Exact score: {{ prediction.language_confidence }}">{{ prediction.language_confidence|format_score }}</span> <details class="raw-evidence"><summary>Show exact value</summary><code>{{ prediction.language_confidence }}</code></details></dd>
+    <dt>Predicted category</dt><dd>{{ prediction.category }}</dd>
+    <dt>Category score</dt><dd><span class="score-value" title="Exact score: {{ prediction.category_confidence }}">{{ prediction.category_confidence|format_score }}</span> <details class="raw-evidence"><summary>Show exact value</summary><code>{{ prediction.category_confidence }}</code></details></dd>
+    <dt>Predicted urgency</dt><dd>{{ prediction.urgency }}</dd>
+    <dt>Urgency score</dt><dd><span class="score-value" title="Exact score: {{ prediction.urgency_confidence }}">{{ prediction.urgency_confidence|format_score }}</span> <details class="raw-evidence"><summary>Show exact value</summary><code>{{ prediction.urgency_confidence }}</code></details></dd>
+    <dt>Urgency score vector</dt><dd><span class="score-vector">{{ prediction.urgency_scores|format_score_vector }}</span> <details class="raw-evidence"><summary>Show exact vector</summary><code>{{ prediction.urgency_scores|raw_json }}</code></details></dd>
+    <dt>Model version</dt><dd class="break-anywhere">{{ prediction.model_version }}</dd>
+  </dl>
+</section>
+{% endif %}
+
+<section class="panel section-panel" aria-labelledby="decision-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Routing evidence</p>
+      <h2 id="decision-heading">Initial routing decision</h2>
+    </div>
+  </div>
+  <dl class="classification-grid">
+    <dt>Reason</dt><dd>{{ ticket.initial_decision_reason or "—" }}</dd>
+    <dt>Reason code</dt><dd>{{ ticket.initial_decision_reason_code or "—" }}</dd>
+    <dt>Automatic classification</dt><dd>{{ "Succeeded" if ticket.automatic_classification_succeeded else "Not available" }}</dd>
+    <dt>Security escalation</dt><dd>{{ "Yes" if ticket.security_escalation else "No" }}</dd>
+    <dt>Security review</dt><dd>{{ "Required" if ticket.security_review_required else "Not required" }}</dd>
+  </dl>
+</section>
+
+<section class="section-panel conversation-panel" aria-labelledby="conversation-heading">
+  <div class="section-heading">
+    <div>
+      <p class="section-kicker">Customer-visible history</p>
+      <h2 id="conversation-heading">Conversation</h2>
+    </div>
+    <div class="thread-legend" aria-label="Conversation legend">
+      <span class="legend-item legend-customer">Customer-visible</span>
+      <span class="legend-item legend-note">Internal note</span>
+    </div>
+  </div>
+  <section class="thread" aria-label="Ticket conversation">
+    {% for message in thread %}
+    <article class="message message-{{ message.message_type }}" data-message-kind="{{ message.message_type }}" {% if message.message_type.value == "internal_note" %}aria-label="Internal note, not customer-visible"{% else %}aria-label="Customer-visible {{ message.message_type|replace("_", " ") }}"{% endif %}>
+      <header>
+        <strong class="message-kind">
+          {% if message.message_type.value == "internal_note" %}Internal note{% elif message.message_type.value == "reply" %}Agent reply{% else %}Customer message{% endif %}
+        </strong>
+        <span>{{ message.author }}</span>
+        <time datetime="{{ message.created_at|iso_datetime }}" title="Exact time: {{ message.created_at|iso_datetime }}">{{ message.created_at|display_datetime }}</time>
+      </header>
+      {% if message.message_type.value == "internal_note" %}<p class="message-privacy">Internal workspace note · not a customer reply</p>{% endif %}
+      <pre>{{ message.body }}</pre>
+    </article>
+    {% else %}
+    <p class="empty-state panel">No messages recorded.</p>
+    {% endfor %}
+  </section>
+</section>
+
+<section class="panel section-panel note-panel" aria-labelledby="note-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Agent-only workspace action</p>
+      <h2 id="note-heading">Add internal note</h2>
+    </div>
+    <span class="privacy-badge">Not customer-visible</span>
+  </div>
+  <p class="muted" id="note-help">Stored as an internal note in this workspace. It is not a customer reply and does not satisfy first-response SLA.</p>
+  {% if note_error %}<p class="callout callout-error" role="alert">{{ note_error }}</p>{% endif %}
+  <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/notes">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <input type="hidden" name="back" value="{{ back_url }}">
+    <label for="internal-note">Note <span class="required-label">(required)</span></label>
+    <textarea id="internal-note" name="body" maxlength="10000" required aria-describedby="note-help">{% if note_body %}{{ note_body }}{% endif %}</textarea>
+    <div class="form-footer">
+      <span class="field-hint">Up to 10,000 characters.</span>
+      <button type="submit">Save internal note</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel section-panel reply-panel" aria-labelledby="reply-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Human-reviewed response</p>
+      <h2 id="reply-heading">Customer reply</h2>
+    </div>
+    <span class="privacy-badge">Local record only</span>
+  </div>
+  <p class="muted" id="reply-help">Replies are recorded in this local workspace only. Recording a reply does not send email or contact the customer.</p>
+  {% if reply_error %}<p class="callout callout-error" id="reply-feedback" role="alert">{{ reply_error }}</p>{% endif %}
+  <div class="reply-start">
+    <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/reply-drafts">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <input type="hidden" name="back" value="{{ back_url }}">
+      <button type="submit">Generate AI draft</button>
+      <p class="field-hint">Generated text is always a draft until you review and approve the exact text.</p>
+    </form>
+    <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/manual-reply">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <input type="hidden" name="back" value="{{ back_url }}">
+      <label for="manual-reply">Write a manual reply <span class="required-label">(required)</span></label>
+      <textarea id="manual-reply" name="body" maxlength="10000" required aria-describedby="reply-help"></textarea>
+      <div class="form-footer">
+        <span class="field-hint">Use this when a provider is unavailable or a human-authored response is preferred.</span>
+        <button type="submit">Create manual reply</button>
+      </div>
+    </form>
+  </div>
+  {% for draft in reply_drafts %}
+    <article class="reply-draft draft-{{ draft.status }}" aria-labelledby="draft-heading-{{ draft.id }}">
+      <div class="draft-heading">
+        <div>
+          <p class="section-kicker">Reply draft</p>
+          <h3 id="draft-heading-{{ draft.id }}">{{ draft.id }}</h3>
+        </div>
+        <span class="draft-status draft-status-{{ draft.status }}">{{ draft.status|replace("_", " ")|title }}</span>
+      </div>
+      {% if draft.provider_id %}
+        <p class="metadata-line">Generated by <strong>{{ draft.provider_id }}</strong>{% if draft.model_id %} · {{ draft.model_id }}{% endif %}</p>
+      {% endif %}
+      {% if draft.status == "generated" %}
+        <p class="draft-guidance">Review the text below, edit if needed, then approve the exact text before recording it.</p>
+      {% elif draft.status == "edited" %}
+        <p class="draft-guidance">Edited text is not approved yet. Approve this exact version before recording it.</p>
+      {% elif draft.status == "approved" %}
+        <p class="draft-guidance draft-guidance-success">Exact text approved. You can record it as a customer-visible local reply.</p>
+      {% elif draft.status == "manual" %}
+        <p class="draft-guidance">Manual text is ready for review. Record it when it is final.</p>
+      {% elif draft.status in ("sent", "manual_sent") %}
+        <p class="draft-guidance draft-guidance-success">This reply was recorded as a customer-visible local message. No email was sent.</p>
+      {% elif draft.status == "provider_failed" %}
+        <p class="draft-guidance">No draft text was produced. A manual reply remains available.</p>
+      {% endif %}
+      {% if draft.failure_message %}<p class="callout callout-error" role="alert"><strong>{{ draft.failure_code|replace("_", " ")|title }}:</strong> {{ draft.failure_message }}{% if draft.failure_retryable %} You can try generation again.{% endif %}</p>{% endif %}
+      {% if draft.text %}
+        <pre class="draft-text">{{ draft.text }}</pre>
+      {% endif %}
+      {% if draft.status in ("generated", "edited", "approved", "manual") %}
+        <form method="post" action="/agent/reply-drafts/{{ draft.id }}/edit" class="draft-edit-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <input type="hidden" name="back" value="{{ back_url }}">
+          <label for="reply-edit-{{ draft.id }}">Edit final text{% if draft.status == "approved" %} <span class="required-label">(editing clears approval)</span>{% endif %}</label>
+          <textarea id="reply-edit-{{ draft.id }}" name="body" maxlength="10000" required aria-describedby="reply-help">{{ draft.text }}</textarea>
+          <button type="submit" class="button-secondary">Save edit</button>
+        </form>
+      {% endif %}
+      <div class="reply-actions" aria-label="Actions for draft {{ draft.id }}">
+        {% if draft.status in ("generated", "edited") %}
+          <form method="post" action="/agent/reply-drafts/{{ draft.id }}/approve">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <input type="hidden" name="back" value="{{ back_url }}">
+            <button type="submit">Approve exact text</button>
+          </form>
+          <form method="post" action="/agent/reply-drafts/{{ draft.id }}/regenerate">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <input type="hidden" name="back" value="{{ back_url }}">
+            <button type="submit" class="button-secondary">Regenerate</button>
+          </form>
+        {% elif draft.status == "provider_failed" and draft.failure_retryable %}
+          <form method="post" action="/agent/reply-drafts/{{ draft.id }}/regenerate">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <input type="hidden" name="back" value="{{ back_url }}">
+            <button type="submit" class="button-secondary">Try generation again</button>
+          </form>
+        {% endif %}
+        {% if draft.status in ("approved", "manual") %}
+          <form method="post" action="/agent/reply-drafts/{{ draft.id }}/send">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <input type="hidden" name="back" value="{{ back_url }}">
+            <button type="submit">Record customer-visible reply</button>
+          </form>
+        {% endif %}
+        {% if draft.status not in ("sent", "manual_sent", "discarded") %}
+          <form method="post" action="/agent/reply-drafts/{{ draft.id }}/discard">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <input type="hidden" name="back" value="{{ back_url }}">
+            <button type="submit" class="button-danger">Discard draft</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
+  {% else %}
+    <p class="empty-state">No reply drafts yet. Generate a draft or compose a manual reply to begin.</p>
+  {% endfor %}
+</section>
+
+<div class="detail-grid action-grid">
+  <section class="panel section-panel" aria-labelledby="status-heading">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">Lifecycle</p>
+        <h2 id="status-heading">Update status</h2>
+      </div>
+    </div>
+    <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/status">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <input type="hidden" name="back" value="{{ back_url }}">
+      <label for="ticket-status">Status</label>
+      <select id="ticket-status" name="status" required>
+        {% for value in statuses %}
+          <option value="{{ value }}" {% if ticket.status.value == value %}selected{% endif %}>{{ value|title }}</option>
+        {% endfor %}
+      </select>
+      <label for="status-reason">Reason <span class="required-label">(required)</span></label>
+      <textarea id="status-reason" name="reason" required></textarea>
+      {% if ticket.status.value == "closed" %}
+        <label class="checkbox-label"><input type="checkbox" name="reopen" value="true"> Explicitly reopen this closed ticket</label>
+      {% endif %}
+      <button type="submit">Save status</button>
+    </form>
+  </section>
+
+  {% if severity_review_available %}
+  <section class="panel section-panel review-panel" aria-labelledby="review-heading">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">Safety check</p>
+        <h2 id="review-heading">Review operational severity</h2>
+      </div>
+      <span class="review-chip review-pending">
+        {% if ticket.severity_review_status == "pending" %}Pending review{% else %}Follow-up security review{% endif %}
+      </span>
+    </div>
+    <p class="muted" id="review-help">
+      {% if ticket.severity_review_status == "pending" %}
+        Confirm the current urgency or record a correction. This review is separate from ordinary classification edits.
+      {% else %}
+        This security case has already been reviewed. Use this separate adjudication path for any consequential change to its protection level.
+      {% endif %}
+    </p>
+    <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/severity-review">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <label for="review-urgency">Confirmed or corrected urgency</label>
+      <select id="review-urgency" name="urgency">
+        <option value="">Confirm current urgency ({{ ticket.urgency }})</option>
+        {% for value in urgencies %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}
+      </select>
+      <label for="review-reason">Reason <span class="required-label">(required)</span></label>
+      <textarea id="review-reason" name="reason" required aria-describedby="review-help"></textarea>
+      <button type="submit">{% if ticket.severity_review_status == "pending" %}Complete severity review{% else %}Record security review{% endif %}</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+{% if not routing_review.confirmed %}
+<section class="panel section-panel review-panel" aria-labelledby="routing-review-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Release safeguard</p>
+      <h2 id="routing-review-heading">Confirm routing</h2>
+    </div>
+    <span class="review-chip review-pending">Provisional route</span>
+  </div>
+  <p class="muted" id="routing-review-help">
+    Initial statistical and optional semantic suggestions are advisory only.
+    Confirm this destination before treating the route as final.
+    Review due <time datetime="{{ routing_review.deadline|iso_datetime }}" title="Exact time: {{ routing_review.deadline|iso_datetime }}">{{ routing_review.deadline|display_datetime }}</time>.
+  </p>
+  {% if routing_review.overdue %}<p class="callout callout-warning" role="status">Routing review is overdue.</p>{% endif %}
+  <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/routing-review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <label for="routing-review-reason">Reason <span class="required-label">(required)</span></label>
+    <textarea id="routing-review-reason" name="reason" required aria-describedby="routing-review-help"></textarea>
+    <button type="submit">Confirm current route</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel section-panel" aria-labelledby="correction-heading">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">Human correction</p>
+      <h2 id="correction-heading">Correct ticket</h2>
+    </div>
+  </div>
+  <form method="post" action="/agent/tickets/{{ ticket.ticket_number }}/corrections" class="correction-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <label for="correction-language">Language
+      <select id="correction-language" name="language">
+        <option value="">No change</option>
+        {% for value in languages %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="correction-language-form">Language form
+      <select id="correction-language-form" name="language_form">
+        <option value="">Derived from language/script</option>
+        {% for value in language_forms %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="correction-category">Category
+      <select id="correction-category" name="category">
+        <option value="">No change</option>
+        {% for value in categories %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="correction-urgency">Urgency
+      <select id="correction-urgency" name="urgency">
+        <option value="">No change</option>
+        {% for value in urgencies %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="destination-queue">Destination queue
+      <select id="destination-queue" name="destination_queue">
+        <option value="">No reroute</option>
+        {% for queue in queues %}<option value="{{ queue.slug }}">{{ queue.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="correction-reason">Reason <span class="required-label">(required)</span>
+      <textarea id="correction-reason" name="reason" required></textarea>
+    </label>
+    <button type="submit">Save correction</button>
+  </form>
+</section>
+
+<div class="detail-grid history-grid">
+  <section class="panel section-panel" aria-labelledby="correction-history-heading">
+    <div class="panel-heading">
+      <h2 id="correction-history-heading">Correction history</h2>
+    </div>
+    {% if corrections %}
+    <ol class="history-list">
+      {% for correction in corrections %}
+      <li>
+        <time datetime="{{ correction.created_at|iso_datetime }}" title="Exact time: {{ correction.created_at|iso_datetime }}">{{ correction.created_at|display_datetime }}</time>
+        <strong>{{ correction.event_type|replace("_", " ")|title }}</strong>
+        <span>{{ correction.reason }}</span>
+        <pre>{{ correction.corrected_values }}</pre>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty-state">No corrections recorded.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel section-panel" aria-labelledby="status-history-heading">
+    <div class="panel-heading">
+      <h2 id="status-history-heading">Status history</h2>
+    </div>
+    {% if status_history %}
+    <ol class="history-list">
+      {% for event in status_history %}
+      <li>
+        <time datetime="{{ event.created_at|iso_datetime }}" title="Exact time: {{ event.created_at|iso_datetime }}">{{ event.created_at|display_datetime }}</time>
+        <strong>{{ event.previous_status }} → {{ event.new_status }}</strong>
+        <span>{{ event.reason }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty-state">No status changes recorded.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

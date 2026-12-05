@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a focused improvement to the local/research workflow.
+title: "[feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Requests should respect the project's local-only, human-confirmed, and reproducibility boundaries.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What concrete user or engineering problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe a focused solution and its tradeoffs.
+    validations:
+      required: true

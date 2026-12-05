@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Contact support{% endblock %}
+
+{% block content %}
+  {% if ticket_number %}
+    <h1>Request received</h1>
+    <p role="status">
+      Your support request was submitted. Your ticket number is
+      <strong>{{ ticket_number }}</strong>.
+    </p>
+    <p><a href="/">Submit another request</a></p>
+  {% else %}
+    <h1>Contact support</h1>
+    <p>Tell us how we can help.</p>
+
+    {% if request.method == "POST" and not errors %}
+      <p role="alert">We couldn't submit your request right now. Please try again later.</p>
+    {% endif %}
+
+    <form method="post" action="/tickets">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <input type="hidden" name="submission_token" value="{{ submission_token }}">
+      <div>
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" value="{{ values.name }}" required>
+        {% if errors.name %}<p role="alert">{{ errors.name }}</p>{% endif %}
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ values.email }}" required>
+        {% if errors.email %}<p role="alert">{{ errors.email }}</p>{% endif %}
+      </div>
+      <div>
+        <label for="subject">Subject</label>
+        <input id="subject" name="subject" type="text" value="{{ values.subject }}" required>
+        {% if errors.subject %}<p role="alert">{{ errors.subject }}</p>{% endif %}
+      </div>
+      <div>
+        <label for="body">Message</label>
+        <textarea id="body" name="body" rows="8" required>{{ values.body }}</textarea>
+        {% if errors.body %}<p role="alert">{{ errors.body }}</p>{% endif %}
+      </div>
+      <button type="submit">Send request</button>
+    </form>
+  {% endif %}
+{% endblock %}

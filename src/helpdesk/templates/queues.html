@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Agent queues · Helpdesk{% endblock %}
+
+{% block content %}
+<section class="workspace-heading">
+  <div>
+    <p class="eyebrow">Operations workspace</p>
+    <h1>Agent inbox</h1>
+    <p class="muted">Review, route, and resolve persisted customer tickets.</p>
+  </div>
+  <a class="button button-secondary" href="/">Open public intake<span class="sr-only"> form</span></a>
+</section>
+
+{% if not queues %}
+  <section class="empty-state panel" aria-labelledby="no-queues-heading">
+    <h2 id="no-queues-heading">No queues are configured</h2>
+    <p class="muted">Tickets cannot be triaged until an active queue is available.</p>
+  </section>
+{% else %}
+  <nav class="queue-nav" aria-label="Ticket queues">
+    <a class="{% if not selected_queue %}selected{% endif %}" href="{{ url_for('agent-queues') }}{{ global_filter_query }}" {% if not selected_queue %}aria-current="page"{% endif %}>All queues<span class="queue-count">All</span></a>
+    {% for queue in queues %}
+      <a class="{% if selected_queue == queue.slug %}selected{% endif %}" href="{{ url_for('agent-queues') }}{{ queue_links[queue.slug] }}" {% if selected_queue == queue.slug %}aria-current="page"{% endif %}>{{ queue.name }}<span class="queue-count">{{ queue.ticket_count }} <span class="sr-only">tickets</span></span></a>
+    {% endfor %}
+  </nav>
+
+  <form class="filter-bar" method="get" action="{{ url_for('agent-queues') }}" aria-label="Filter agent inbox">
+    <div class="filter-field filter-search">
+      <label for="ticket-search">
+        Search ticket number or subject
+        <input id="ticket-search" name="search" type="search" value="{{ search }}" placeholder="HD-… or subject" autocomplete="off">
+      </label>
+    </div>
+    {% if selected_queue %}<input type="hidden" name="queue" value="{{ selected_queue }}">{% endif %}
+    <div class="filter-field">
+      <label for="status-filter">
+        Status
+        <select id="status-filter" name="status">
+          <option value="">All statuses</option>
+          {% for value in ("open", "pending", "resolved", "closed") %}
+            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ value|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="filter-field">
+      <label for="severity-filter">
+        Severity review
+        <select id="severity-filter" name="severity">
+          <option value="">All review states</option>
+          {% for value in ("pending", "not_required", "confirmed", "corrected") %}
+            <option value="{{ value }}" {% if severity_filter == value %}selected{% endif %}>{{ value|replace("_", " ")|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="filter-field">
+      <label for="urgency-filter">
+        Urgency
+        <select id="urgency-filter" name="urgency">
+          <option value="">All urgencies</option>
+          {% for value in ("urgent", "high", "normal", "low") %}
+            <option value="{{ value }}" {% if urgency_filter == value %}selected{% endif %}>{{ value|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="filter-field">
+      <label for="priority-filter">
+        Operational priority
+        <select id="priority-filter" name="operational_priority">
+          <option value="">All priorities</option>
+          {% for value in ("urgent", "high", "normal", "low") %}
+            <option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>{{ value|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button type="submit">Apply filters</button>
+      {% if search or status_filter or severity_filter or urgency_filter or priority_filter or selected_queue %}
+        <a class="text-button" href="{{ url_for('agent-queues') }}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if invalid_queue %}
+    <p class="callout callout-warning" role="status">Queue “{{ invalid_queue }}” was not found. Showing all queues.</p>
+  {% elif not tickets %}
+    <p class="empty-state panel" role="status">
+      {% if search or status_filter or severity_filter or urgency_filter or priority_filter %}
+        <strong>No tickets match these filters.</strong><br>
+        <span class="muted">Try clearing one filter or searching for another subject.</span>
+      {% elif selected_queue %}
+        <strong>No tickets in this queue.</strong><br>
+        <span class="muted">New tickets routed here will appear in this queue.</span>
+      {% else %}
+        <strong>No tickets yet.</strong><br>
+        <span class="muted">Submitted support requests will appear here.</span>
+      {% endif %}
+    </p>
+  {% else %}
+    <div class="results-header">
+      <p class="results-count" role="status"><strong>{{ total_tickets }}</strong> ticket{% if total_tickets != 1 %}s{% endif %}{% if selected_queue %} in <strong>{{ selected_queue }}</strong>{% endif %}</p>
+      <p class="muted">Pending severity reviews appear first, followed by operational priority.</p>
+    </div>
+    <div class="table-wrap inbox-table-wrap" tabindex="0" aria-label="Ticket list. On narrow screens, each row is presented as a card.">
+      <table class="inbox-table">
+        <caption class="sr-only">Agent inbox tickets and their current operational state</caption>
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Subject</th>
+            <th>Status</th>
+            <th>Queue</th>
+            <th>Created</th>
+            <th>Classification</th>
+            <th>Urgency</th>
+            <th>Operational priority</th>
+            <th>Severity review</th>
+            <th>Routing review</th>
+            <th>First-response SLA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td data-label="Ticket"><a class="ticket-link" href="{{ ticket.detail_url }}">{{ ticket.number }}</a></td>
+              <td data-label="Subject" class="subject-cell">{{ ticket.subject }}</td>
+              <td data-label="Status"><span class="status-chip status-{{ ticket.status }}">{{ ticket.status|title }}</span></td>
+              <td data-label="Queue">{{ ticket.queue }}</td>
+              <td data-label="Created"><time datetime="{{ ticket.created_at|iso_datetime }}" title="Exact time: {{ ticket.created_at|iso_datetime }}">{{ ticket.created_at|display_datetime }}</time></td>
+              <td data-label="Classification">{% if ticket.classification %}{{ ticket.classification }}{% else %}<span class="muted">Unclassified</span>{% endif %}</td>
+              <td data-label="Urgency">{% if ticket.urgency %}<span class="priority-chip priority-{{ ticket.urgency }}">{{ ticket.urgency|title }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td data-label="Operational priority"><span class="priority-chip priority-{{ ticket.operational_priority }}">{{ ticket.operational_priority|title }}</span>{% if ticket.operational_priority_provisional %}<span class="provisional-label">Provisional</span>{% endif %}</td>
+              <td data-label="Severity review">
+                {% if ticket.severity_review_status == "pending" %}
+                  <span class="review-chip review-pending">Pending review</span>
+                {% elif ticket.security_review_required %}
+                  <span class="review-chip review-security">Security review</span>
+                {% else %}
+                  <span class="review-chip review-complete">Not required</span>
+                {% endif %}
+              </td>
+              <td data-label="Routing review">
+                {% if ticket.routing_review.confirmed %}
+                  <span class="review-chip review-complete">Confirmed</span>
+                {% else %}
+                  <span class="review-chip review-pending">Provisional</span>
+                  <small class="deadline">Review due <time datetime="{{ ticket.routing_review.deadline|iso_datetime }}" title="Exact time: {{ ticket.routing_review.deadline|iso_datetime }}">{{ ticket.routing_review.deadline|display_datetime }}</time></small>
+                  {% if ticket.routing_review.overdue %}<strong class="overdue-label">Overdue</strong>{% endif %}
+                {% endif %}
+              </td>
+              <td data-label="First-response SLA">
+                <span class="sla-chip {% if ticket.sla.response_overdue %}sla-overdue{% else %}sla-on-track{% endif %}">{{ ticket.sla.status_label }}</span>
+                <small class="deadline">Due <time datetime="{{ ticket.sla.response_deadline|iso_datetime }}" title="Exact time: {{ ticket.sla.response_deadline|iso_datetime }}">{{ ticket.sla.response_deadline|display_datetime }}</time></small>
+                {% if ticket.sla.pending_severity_review %}
+                  <small class="deadline review-deadline">Review due <time datetime="{{ ticket.sla.review_deadline|iso_datetime }}" title="Exact time: {{ ticket.sla.review_deadline|iso_datetime }}">{{ ticket.sla.review_deadline|display_datetime }}</time></small>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="Inbox pagination">
+      <span>Page {{ page }} of {{ total_pages }} <span class="muted">· {{ total_tickets }} tickets</span></span>
+      <span class="pagination-links">
+        {% if page > 1 %}<a href="{{ url_for('agent-queues') }}{{ page_query }}&page={{ page - 1 }}">Previous<span class="sr-only"> page</span></a>{% endif %}
+        {% if page < total_pages %}<a href="{{ url_for('agent-queues') }}{{ page_query }}&page={{ page + 1 }}">Next<span class="sr-only"> page</span></a>{% endif %}
+      </span>
+    </nav>
+  {% endif %}
+{% endif %}
+{% endblock %}

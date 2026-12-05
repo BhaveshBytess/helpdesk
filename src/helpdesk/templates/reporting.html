@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Operational report · Helpdesk{% endblock %}
+
+{% block content %}
+<section class="workspace-heading">
+  <div>
+    <p class="eyebrow">D3-B03 · bounded analytics</p>
+    <h1>Operational report</h1>
+    <p class="muted">
+      {{ report.scope_count }} persisted ticket{{ "" if report.scope_count == 1 else "s" }}
+      in {{ report.scope_label }}. UTC date filters use ticket creation time.
+    </p>
+  </div>
+</section>
+
+<form class="filter-bar" method="get" action="/agent/reports">
+  <label>Start date
+    <input type="date" name="start_date" value="{{ filters.start_date or '' }}">
+  </label>
+  <label>End date
+    <input type="date" name="end_date" value="{{ filters.end_date or '' }}">
+  </label>
+  <label>Current queue
+    <select name="queue">
+      <option value="">All queues</option>
+      {% for queue in queues %}
+      <option value="{{ queue.slug }}" {% if filters.queue_slug == queue.slug %}selected{% endif %}>
+        {{ queue.name }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="">All statuses</option>
+      {% for value in statuses %}
+      <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>
+        {{ value }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Operational priority
+    <select name="operational_priority">
+      <option value="">All priorities</option>
+      {% for value in priorities %}
+      <option value="{{ value }}" {% if filters.operational_priority == value %}selected{% endif %}>
+        {{ value }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Urgency
+    <select name="urgency">
+      <option value="">All urgencies</option>
+      {% for value in urgencies %}
+      <option value="{{ value }}" {% if filters.urgency == value %}selected{% endif %}>
+        {{ value }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Category
+    <select name="category">
+      <option value="">All categories</option>
+      {% for value in categories %}
+      <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>
+        {{ value }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Source
+    <select name="source">
+      <option value="">All sources</option>
+      {% for value in sources %}
+      <option value="{{ value }}" {% if filters.source == value %}selected{% endif %}>
+        {{ value }}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Apply filters</button>
+</form>
+
+<p class="muted">
+  SLA metrics use the persisted response deadlines and the authoritative SLA
+  service. Customer-visible <code>reply</code> messages qualify; customer
+  messages, internal notes, and drafts do not.
+</p>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>Routing evidence</h2>
+    <dl>
+      <dt>Initial route recorded</dt><dd>{{ report.routing.initial_route_recorded }}</dd>
+      <dt>Successful automatic route</dt><dd>{{ report.routing.automatic_route_recorded }}</dd>
+      <dt>Initial/current comparable</dt><dd>{{ report.routing.current_route_comparable }}</dd>
+      <dt>Current route matches initial</dt><dd>{{ report.routing.current_route_matches_initial }}</dd>
+      <dt>Current route changed</dt><dd>{{ report.routing.current_route_changed }}</dd>
+      <dt>Initial/current match rate</dt>
+      <dd>{{ report.routing.initial_current_match_rate.percent }}
+        <span class="muted">
+          ({{ report.routing.initial_current_match_rate.numerator }}/{{ report.routing.initial_current_match_rate.denominator }})
+        </span>
+      </dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Review and correction evidence</h2>
+    <dl>
+      <dt>Auto-routed tickets</dt><dd>{{ report.corrections.auto_routed_tickets }}</dd>
+      <dt>Reviewed tickets</dt><dd>{{ report.corrections.reviewed_tickets }}</dd>
+      <dt>Reviewed auto-routed</dt><dd>{{ report.corrections.reviewed_auto_routed_tickets }}</dd>
+      <dt>Unreviewed auto-routed</dt><dd>{{ report.corrections.unreviewed_auto_routed_tickets }}</dd>
+      <dt>Corrected tickets</dt><dd>{{ report.corrections.corrected_tickets }}</dd>
+      <dt>Classification correction rate</dt>
+      <dd>{{ report.corrections.correction_rate_among_reviewed.percent }}
+        <span class="muted">
+          ({{ report.corrections.correction_rate_among_reviewed.numerator }}/{{ report.corrections.correction_rate_among_reviewed.denominator }})
+        </span>
+      </dd>
+      <dt>Reroute events</dt><dd>{{ report.corrections.reroute_events }}</dd>
+      <dt>Confirmed-correct reviews</dt><dd>{{ report.corrections.confirmed_correct_tickets }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>First-response SLA</h2>
+    <dl>
+      <dt>Eligible tickets</dt><dd>{{ report.sla.eligible_tickets }}</dd>
+      <dt>Answered</dt><dd>{{ report.sla.answered_tickets }} ({{ report.sla.response_rate.percent }})</dd>
+      <dt>Timely responses</dt><dd>{{ report.sla.timely_responses }} ({{ report.sla.timely_response_rate.percent }} of answered)</dd>
+      <dt>Late responses</dt><dd>{{ report.sla.late_responses }}</dd>
+      <dt>Awaiting first response</dt><dd>{{ report.sla.awaiting_first_response }}</dd>
+      <dt>Unanswered overdue</dt><dd>{{ report.sla.unanswered_overdue }}</dd>
+      <dt>Pending severity reviews</dt><dd>{{ report.sla.pending_severity_reviews }}</dd>
+      <dt>Overdue severity reviews</dt><dd>{{ report.sla.overdue_severity_reviews }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Evidence semantics</h2>
+    <dl>
+      <dt>Initial</dt><dd>{{ report.evidence.initial }}</dd>
+      <dt>Current</dt><dd>{{ report.evidence.current }}</dd>
+      <dt>Gold</dt>
+      <dd>
+        {% if report.evidence.gold_available %}
+        Available
+        {% else %}
+        {{ report.evidence.gold_metrics }}
+        {% endif %}
+      </dd>
+    </dl>
+  </section>
+</div>
+
+{% for name, rows in report.breakdowns.items() %}
+<section>
+  <h2>{{ name|replace("_", " ")|title }} volume</h2>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Value</th><th>Tickets</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+      <tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No tickets in this filtered scope.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
